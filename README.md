@@ -28,8 +28,10 @@ Full-stack blog application built with **Laravel** as the REST API backend and *
 - 📂 Category management
 - 🔎 Article search
 - 💬 Comments
-- ❤️ Article reactions
+- ❤️ Article reactions (dummy like/bookmark seeder included)
 - 🔖 Bookmarks
+- 📈 Live dashboard: jumlah dibaca, tren 7 hari, grafik kategori, dan artikel populer
+- 👀 View counter per artikel (deduplicated per browser tab)
 - 🔔 Notifications
 - 👤 User profile
 - 🔑 Password management
@@ -108,6 +110,19 @@ The default database is SQLite. Make sure `Backend-laravel/database/database.sql
 
 ```bash
 php artisan migrate
+```
+
+Seed dummy categories, users, articles, reactions, and view history:
+
+```bash
+php artisan db:seed
+```
+
+On an existing database, you can refresh only the engagement dummy data:
+
+```bash
+php artisan db:seed --class=PostReactionSeeder
+php artisan db:seed --class=PostViewSeeder
 ```
 
 To use MySQL instead, set `DB_CONNECTION=mysql` and the `DB_*` credentials in `.env` before migrating.

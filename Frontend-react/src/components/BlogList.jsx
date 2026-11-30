@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import api from "../api";
 import BlogCard from "./BlogCard";
 import { useMyReactions } from "../utils/useMyReactions";
+import { useBlogBase } from "../utils/blogPath";
 
 function BlogList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { liked, bookmarked } = useMyReactions();
+  const blogBase = useBlogBase();
 
   // Filter disimpan di URL, jadi bisa dibagikan dan tombol Back berfungsi
   const category = searchParams.get("category") ?? "";
@@ -15,6 +17,7 @@ function BlogList() {
 
   const [searchText, setSearchText] = useState(search);
   const [categories, setCategories] = useState([]);
+  const [popularArticles, setPopularArticles] = useState([]);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -30,6 +33,28 @@ function BlogList() {
     }
 
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function fetchPopular() {
+      try {
+        const response = await api.get("/public/articles/popular");
+
+        if (!ignore) {
+          setPopularArticles(response.data);
+        }
+      } catch {
+        // Bagian populer opsional; daftar artikel tetap ditampilkan.
+      }
+    }
+
+    fetchPopular();
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -116,6 +141,42 @@ function BlogList() {
           pengembangan web.
         </p>
       </div>
+
+      {popularArticles.length > 0 && (
+        <section className="mb-10">
+          <div className="flex items-end justify-between gap-4 mb-3">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              Artikel Populer
+            </h2>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Dari jumlah dibaca & reaksi pembaca
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {popularArticles.map((article, index) => (
+              <Link
+                key={article.id}
+                to={`${blogBase}/${article.slug ?? article.id}`}
+                className="flex gap-3 p-3 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-blue-300 dark:bg-gray-800 dark:border-gray-700 dark:hover:border-blue-500"
+              >
+                <span className="flex items-center justify-center flex-none w-7 h-7 text-xs font-bold text-white bg-blue-600 rounded-full">
+                  {index + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-gray-900 truncate dark:text-white">
+                    {article.title}
+                  </span>
+                  <span className="block mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {Number(article.views_count ?? 0).toLocaleString("id-ID")}{" "}
+                    dibaca &middot; {article.likes_count ?? 0} suka
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <form onSubmit={handleSearch} className="flex gap-2 mb-4">
         <input

@@ -35,6 +35,7 @@ return [
         'Authorization',
         'Origin',
         'X-CSRF-Token',
+        'X-View-Token',
     ],
 
     'allowed_credentials' => false,

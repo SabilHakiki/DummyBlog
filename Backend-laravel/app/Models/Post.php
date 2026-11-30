@@ -17,6 +17,10 @@ class Post extends Model
 
     protected $guarded = ['id'];
 
+    protected $casts = [
+        'views_count' => 'integer',
+    ];
+
     // Slug dibuat otomatis dari judul, jadi URL tidak memakai id angka
     protected static function booted(): void
     {
@@ -79,7 +83,19 @@ class Post extends Model
         return $this->reactions()->where('type', PostReaction::BOOKMARK);
     }
 
+    public function views(): HasMany
+    {
+        return $this->hasMany(PostView::class);
+    }
 
+    // Skor popular menggabungkan pembacaan dan interaksi, bukan hanya jumlah artikel.
+    public function popularityScore(): int
+    {
+        return (int) ($this->views_count ?? 0)
+            + 3 * (int) ($this->likes_count ?? 0)
+            + 2 * (int) ($this->bookmarks_count ?? 0)
+            + 2 * (int) ($this->comments_count ?? 0);
+    }
 
     public function scopeFilter(Builder $query, array $filters): void
     {

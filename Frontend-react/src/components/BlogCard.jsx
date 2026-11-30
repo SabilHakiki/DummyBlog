@@ -63,6 +63,9 @@ function BlogCard({ article, liked = false, bookmarked = false }) {
         </div>
 
         <div className="flex items-center gap-3 mt-3 text-xs text-gray-500 dark:text-gray-400">
+          <span title="Jumlah dibaca">
+            👁 {Number(article.views_count ?? 0).toLocaleString("id-ID")} dibaca
+          </span>
           <span className={liked ? "text-red-600 dark:text-red-400" : ""}>
             {liked ? "♥" : "♡"} {article.likes_count ?? 0} suka
           </span>

@@ -26,5 +26,7 @@ class DatabaseSeeder extends Seeder
             User::all()
 
         ])->create();
+
+        $this->call([PostReactionSeeder::class, PostViewSeeder::class]);
     }
 }

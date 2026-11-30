@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostReaction;
+use App\Models\PostView;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PublicArticleController extends Controller
@@ -36,45 +38,48 @@ class PublicArticleController extends Controller
             ->orderByDesc('id')
             ->paginate(9)
             ->withQueryString()
-            ->through(fn(Post $post) => [
-                'id' => $post->id,
-                'slug' => $post->slug,
-                'title' => $post->title,
-                'excerpt' => $this->makeExcerpt($post->body),
-                'image' => $post->image,
-                'category' => $post->category,
-                'author' => $post->author,
-                'created_at' => $post->created_at,
-                'comments_count' => $post->comments_count,
-                'likes_count' => $post->likes_count,
-                'bookmarks_count' => $post->bookmarks_count,
-            ]);
+            ->through(fn(Post $post) => $this->articlePayload($post));
+
+        return response()->json($articles);
+    }
+
+    // Artikel teratas dihitung dari jumlah dibaca + like/bookmark/komentar.
+    public function popular()
+    {
+        $articles = Post::query()
+            ->with(['author:id,name,avatar', 'category:id,name,slug'])
+            ->withCount([
+                'comments',
+                'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
+            ])
+            ->where('status', 'published')
+            ->get()
+            ->sortByDesc(fn(Post $post) => $post->popularityScore())
+            ->take(5)
+            ->map(fn(Post $post) => $this->articlePayload($post))
+            ->values();
 
         return response()->json($articles);
     }
 
     // Terima slug, tapi id lama tetap didukung supaya link lama tidak rusak
-    public function show(string $key)
+    public function show(Request $request, string $key)
     {
-        $post = $this->findPublishedPost($key)
+        $post = $this->findPublishedPost($key);
+        $this->recordView($request, $post);
+
+        $post->refresh()
             ->load(['author:id,name,avatar', 'category:id,name,slug'])
             ->loadCount([
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
                 'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
             ]);
 
-        return response()->json([
-            'id' => $post->id,
-            'slug' => $post->slug,
-            'title' => $post->title,
-            'body' => $post->body,
-            'image' => $post->image,
-            'category' => $post->category,
-            'author' => $post->author,
-            'created_at' => $post->created_at,
-            'likes_count' => $post->likes_count,
-            'bookmarks_count' => $post->bookmarks_count,
-        ]);
+        return response()->json(array_merge(
+            $this->articlePayload($post),
+            ['body' => $post->body],
+        ));
     }
 
     private function findPublishedPost(string $key)
@@ -90,6 +95,30 @@ class PublicArticleController extends Controller
         }
 
         return $query->firstOrFail();
+    }
+
+    private function recordView(Request $request, Post $post): void
+    {
+        $token = $request->header('X-View-Token');
+        $token = is_string($token) ? trim(Str::limit($token, 100, '')) : '';
+        $token = $token !== '' ? $token : null;
+
+        $alreadyViewed = $token !== null
+            && $post->views()->where('view_token', $token)->exists();
+
+        if ($alreadyViewed) {
+            return;
+        }
+
+        DB::transaction(function () use ($post, $token) {
+            $post->increment('views_count');
+
+            PostView::create([
+                'post_id' => $post->id,
+                'view_token' => $token,
+                'viewed_at' => now(),
+            ]);
+        });
     }
 
     public function categories()
@@ -109,6 +138,24 @@ class PublicArticleController extends Controller
                 ])
                 ->values()
         );
+    }
+
+    private function articlePayload(Post $post): array
+    {
+        return [
+            'id' => $post->id,
+            'slug' => $post->slug,
+            'title' => $post->title,
+            'excerpt' => $this->makeExcerpt($post->body),
+            'image' => $post->image,
+            'category' => $post->category,
+            'author' => $post->author,
+            'created_at' => $post->created_at,
+            'comments_count' => (int) ($post->comments_count ?? 0),
+            'likes_count' => (int) ($post->likes_count ?? 0),
+            'bookmarks_count' => (int) ($post->bookmarks_count ?? 0),
+            'views_count' => (int) ($post->views_count ?? 0),
+        ];
     }
 
     private function makeExcerpt(string $html, int $limit = 160): string

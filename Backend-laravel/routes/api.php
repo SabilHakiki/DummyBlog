@@ -29,6 +29,8 @@ Route::middleware('throttle:6,1')->group(function () {
 
 Route::prefix('public')->middleware('throttle:60,1')->group(function () {
     Route::get('/articles', [PublicArticleController::class, 'index']);
+    // Harus sebelum /articles/{key} supaya "popular" tidak dibaca sebagai slug.
+    Route::get('/articles/popular', [PublicArticleController::class, 'popular']);
     Route::get('/articles/{key}', [PublicArticleController::class, 'show']);
     Route::get('/categories', [PublicArticleController::class, 'categories']);
     Route::get('/articles/{key}/comments', [CommentController::class, 'index']);

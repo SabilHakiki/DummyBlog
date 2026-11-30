@@ -8,6 +8,7 @@ import CommentSection from "./CommentSection";
 import { articleImageUrl } from "../utils/imageUrl";
 import { useBlogBase } from "../utils/blogPath";
 import { useMyReactions } from "../utils/useMyReactions";
+import { getViewToken } from "../utils/viewToken";
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString("id-ID", {
@@ -48,7 +49,9 @@ function BlogPost() {
       setError(null);
 
       try {
-        const response = await api.get(`/public/articles/${slug}`);
+        const response = await api.get(`/public/articles/${slug}`, {
+          headers: { "X-View-Token": getViewToken() },
+        });
 
         if (!ignore) {
           setArticle(response.data);
@@ -176,6 +179,10 @@ function BlogPost() {
             </time>
             <span aria-hidden="true">&middot;</span>
             <span>{minutes} menit baca</span>
+            <span aria-hidden="true">&middot;</span>
+            <span title="Jumlah dibaca">
+              {Number(article.views_count ?? 0).toLocaleString("id-ID")} dibaca
+            </span>
           </div>
 
           {cover && (
