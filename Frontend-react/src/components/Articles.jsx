@@ -353,7 +353,11 @@ function Articles() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      navigate(`/articles/${article.id}`)
+                                      navigate(
+                                        article.status === "published"
+                                          ? `/blog/${article.slug ?? article.id}`
+                                          : `/articles/${article.id}`,
+                                      )
                                     }
                                     className="block w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-600"
                                   >
