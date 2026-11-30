@@ -1,27 +1,18 @@
 <?php
 
-use App\Http\Controllers\ArticleController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\LoginController;
-use App\Http\Controllers\RegisterController;
-use App\Http\Controllers\ProfileController;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/login', [LoginController::class, 'index'])->name('login');
-Route::post('/login', [LoginController::class, 'login']);
-
-Route::post('/logout', [LoginController::class, 'logout'])
-    ->middleware('auth');
-
-Route::get('/register', [RegisterController::class, 'index']);
-Route::post('/register', [RegisterController::class, 'regist']);
+// Halaman auth/statik. Proses login, register, dan CRUD artikel/kategori
+// ditangani oleh frontend React melalui routes/api.php.
+Route::view('/login', 'login.index')->name('login');
+Route::view('/register', 'register.index')->name('register');
 
 Route::get('/', function () {
-    return view('Home', [
+    return view('home', [
         'title' => 'Home',
         'totalArticles' => Post::count(),
         'publishedArticles' => Post::where('status', 'published')->count(),
@@ -36,7 +27,13 @@ Route::get('/', function () {
 
 Route::get('/about', function () {
     return view('about', [
-        'title' => 'About Us'
+        'title' => 'About Us',
+    ]);
+});
+
+Route::get('/contact', function () {
+    return view('contact', [
+        'title' => 'Contact',
     ]);
 });
 
@@ -73,14 +70,7 @@ Route::get('/category/{category:slug}', function (Category $category) {
     ]);
 });
 
-Route::get('/contact', function () {
-    return view('contact', [
-        'title' => 'Contact'
-    ]);
-});
-
 Route::get('/dashboard', function () {
-
     $user = Auth::user();
     $query = Post::query();
 
@@ -106,22 +96,6 @@ Route::get('/dashboard', function () {
     ]);
 })->middleware('auth');
 
-
-// ARTICLE
-Route::resource('/dashboard/articles', ArticleController::class)
-    ->middleware('auth');
-
-Route::get('/dashboard/trash', [ArticleController::class, 'trash'])
-    ->middleware('auth');
-
-Route::patch('/dashboard/{article}/restore', [ArticleController::class, 'restore'])
-    ->middleware('auth');
-
-Route::delete('/dashboard/{article}/force-delete', [ArticleController::class, 'forceDelete'])
-    ->middleware('auth');
-
-
-// AUTHOR
 Route::get('/dashboard/authors', function () {
     return view('dashboard.authors', [
         'title' => 'Authors',
@@ -129,26 +103,4 @@ Route::get('/dashboard/authors', function () {
             ->latest()
             ->paginate(12),
     ]);
-});
-
-
-Route::middleware(['auth', 'admin'])->group(function () {
-    // CATEGORY 
-    Route::resource('/categories', CategoryController::class)
-        ->middleware('auth');
-});
-
-
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'show'])
-        ->name('profile.show');
-
-    Route::get('/setting', [ProfileController::class, 'edit'])
-        ->name('profile.edit');
-
-    Route::put('/setting', [ProfileController::class, 'update'])
-        ->name('profile.update');
-
-    Route::put('/setting/password', [ProfileController::class, 'updatePassword'])
-        ->name('profile.password');
-});
+})->middleware(['auth', 'admin']);

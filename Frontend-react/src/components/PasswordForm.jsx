@@ -1,6 +1,6 @@
 import { useState } from "react";
 import api from "../api";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white";

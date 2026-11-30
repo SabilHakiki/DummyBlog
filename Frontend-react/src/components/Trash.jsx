@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { useToast } from "../context/ToastContext";
+import { useState } from "react";
+import { useAsyncEffect } from "../hooks/useAsyncEffect";
+import { useToast } from "../hooks/useToast";
 import api from "../api";
 
 function Trash() {
@@ -25,9 +26,7 @@ function Trash() {
     }
   }
 
-  useEffect(() => {
-    fetchTrash();
-  }, []);
+  useAsyncEffect(() => fetchTrash(), []);
 
   async function handleRestore(id) {
     try {

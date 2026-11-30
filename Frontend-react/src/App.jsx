@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -7,26 +7,25 @@ import { ToastProvider } from "./context/ToastContext";
 import RoleProtectedRoute from "./context/RoleProtectedRoute";
 import AdminRoute from "./context/AdminRoute";
 
-import LoginForm from "./components/LoginForm";
-import RegisterForm from "./components/RegisterForm";
-import ForgotPassword from "./components/ForgotPassword";
-import ResetPassword from "./components/ResetPassword";
-import Profile from "./components/Profile";
-
 import Layout from "./components/Layout";
-import UserList from "./components/UserList";
-import Dashboard from "./components/Dashboard";
-import ArticleForm from "./components/ArticleForm";
-import Articles from "./components/Articles";
-import ArticleDetail from "./components/ArticleDetail";
-import ArticleEdit from "./components/ArticleEdit";
-import Trash from "./components/Trash";
-import Categories from "./components/Categories";
-import Bookmarks from "./components/Bookmarks";
-
 import PublicLayout from "./components/PublicLayout";
-import BlogList from "./components/BlogList";
-import BlogPost from "./components/BlogPost";
+
+const LoginForm = lazy(() => import("./components/LoginForm"));
+const RegisterForm = lazy(() => import("./components/RegisterForm"));
+const ForgotPassword = lazy(() => import("./components/ForgotPassword"));
+const ResetPassword = lazy(() => import("./components/ResetPassword"));
+const Profile = lazy(() => import("./components/Profile"));
+const UserList = lazy(() => import("./components/UserList"));
+const Dashboard = lazy(() => import("./components/Dashboard"));
+const ArticleForm = lazy(() => import("./components/ArticleForm"));
+const Articles = lazy(() => import("./components/Articles"));
+const ArticleDetail = lazy(() => import("./components/ArticleDetail"));
+const ArticleEdit = lazy(() => import("./components/ArticleEdit"));
+const Trash = lazy(() => import("./components/Trash"));
+const Categories = lazy(() => import("./components/Categories"));
+const Bookmarks = lazy(() => import("./components/Bookmarks"));
+const BlogList = lazy(() => import("./components/BlogList"));
+const BlogPost = lazy(() => import("./components/BlogPost"));
 
 const savedTheme = localStorage.getItem("theme");
 document.documentElement.classList.toggle("dark", savedTheme !== "light");
@@ -36,7 +35,8 @@ function App() {
     <ToastProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
+          <Suspense fallback={<div className="p-6 text-center">Loading...</div>}>
+            <Routes>
             <Route path="/login" element={<LoginForm />} />
             <Route path="/register" element={<RegisterForm />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -86,7 +86,8 @@ function App() {
               <Route path="/blog" element={<BlogList />} />
               <Route path="/blog/:slug" element={<BlogPost />} />
             </Route>
-          </Routes>
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </ToastProvider>

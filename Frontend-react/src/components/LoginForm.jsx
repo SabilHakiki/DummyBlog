@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 
 function LoginForm() {
   const { login } = useAuth();
@@ -10,22 +10,25 @@ function LoginForm() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showMessage, setShowMessage] = useState(false);
+  const [hiddenMessageKey, setHiddenMessageKey] = useState(null);
 
   const navigate = useNavigate();
   const location = useLocation();
 
+  const message = location.state?.message;
+  const showMessage = Boolean(message) && hiddenMessageKey !== location.key;
+
   useEffect(() => {
-    if (location.state?.message) {
-      setShowMessage(true);
-
-      const timer = setTimeout(() => {
-        setShowMessage(false);
-      }, 5000);
-
-      return () => clearTimeout(timer);
+    if (!message) {
+      return;
     }
-  }, [location.state]);
+
+    const timer = setTimeout(() => {
+      setHiddenMessageKey(location.key);
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [message, location.key]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -109,7 +112,7 @@ function LoginForm() {
       </div>
 
       {/* ToastNotif */}
-      {location.state?.message && (
+      {message && (
         <div
           className={`fixed top-5 right-5 z-50 w-full max-w-sm p-4 bg-green-50 border border-green-200 rounded-lg shadow-lg transition-opacity duration-1000 ${
             showMessage ? "opacity-100" : "opacity-0"
@@ -122,12 +125,12 @@ function LoginForm() {
               <h3 className="font-semibold text-green-700">Berhasil</h3>
 
               <p className="mt-1 text-sm text-green-600">
-                {location.state.message}
+                {message}
               </p>
             </div>
 
             <button
-              onClick={() => setShowMessage(false)}
+              onClick={() => setHiddenMessageKey(location.key)}
               className="text-green-500 hover:text-green-700"
             >
               ✕

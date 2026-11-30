@@ -8,7 +8,7 @@ Full-stack blog application built with **Laravel** as the REST API backend and *
 
 - Laravel
 - Laravel Sanctum
-- MySQL
+- SQLite (default; MySQL bisa dikonfigurasi lewat `.env`)
 - REST API
 
 ### Frontend
@@ -104,10 +104,19 @@ Generate application key:
 php artisan key:generate
 ```
 
-Configure the database in `.env`, then run:
+The default database is SQLite. Make sure `Backend-laravel/database/database.sqlite` exists, then run:
 
 ```bash
 php artisan migrate
+```
+
+To use MySQL instead, set `DB_CONNECTION=mysql` and the `DB_*` credentials in `.env` before migrating.
+
+If you also want to use the built-in Blade pages, build their assets from `Backend-laravel`:
+
+```bash
+npm install
+npm run build
 ```
 
 Start the Laravel server:

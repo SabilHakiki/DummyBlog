@@ -1,6 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react";
-
-const ToastContext = createContext();
+import { useEffect, useState } from "react";
+import { ToastContext } from "./toast";
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
@@ -61,7 +60,9 @@ export function ToastProvider({ children }) {
 
                 <p
                   className={`mt-1 text-sm ${
-                    toast.type === "success" ? "text-green-600" : "text-red-600"
+                    toast.type === "success"
+                      ? "text-green-600"
+                      : "text-red-600"
                   }`}
                 >
                   {toast.message}
@@ -85,8 +86,4 @@ export function ToastProvider({ children }) {
       )}
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  return useContext(ToastContext);
 }

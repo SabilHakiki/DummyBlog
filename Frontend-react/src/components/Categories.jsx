@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAsyncEffect } from "../hooks/useAsyncEffect";
 import api from "../api";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 import CategoryForm from "./CategoryForm";
 
 function Categories() {
@@ -26,9 +27,7 @@ function Categories() {
     }
   }
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
+  useAsyncEffect(() => fetchCategories(), []);
 
   function handleSaved() {
     setEditCategory(null);

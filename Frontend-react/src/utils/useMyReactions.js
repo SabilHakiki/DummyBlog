@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 
 // Daftar artikel yang disuka/disimpan oleh user yang sedang login.
 export function useMyReactions() {

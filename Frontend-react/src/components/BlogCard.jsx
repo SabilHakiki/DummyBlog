@@ -66,7 +66,9 @@ function BlogCard({ article, liked = false, bookmarked = false }) {
           <span className={liked ? "text-red-600 dark:text-red-400" : ""}>
             {liked ? "♥" : "♡"} {article.likes_count ?? 0} suka
           </span>
-          <span className={bookmarked ? "text-blue-600 dark:text-blue-400" : ""}>
+          <span
+            className={bookmarked ? "text-blue-600 dark:text-blue-400" : ""}
+          >
             {bookmarked ? "★" : "☆"} {article.bookmarks_count ?? 0} simpan
           </span>
         </div>

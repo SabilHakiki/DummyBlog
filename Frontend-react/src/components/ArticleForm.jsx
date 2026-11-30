@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import JoditEditor from "jodit-react";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 import api from "../api";
 
 function ArticleForm() {

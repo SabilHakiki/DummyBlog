@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 import JoditEditor from "jodit-react";
 import api, { appUrl } from "../api";
 

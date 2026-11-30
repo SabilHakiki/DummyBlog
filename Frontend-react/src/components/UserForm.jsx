@@ -1,26 +1,15 @@
 import api from "../api";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 function UserForm({ onAddUser, editUser, onUpdateUser }) {
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(editUser?.name ?? "");
+  const [username, setUsername] = useState(editUser?.username ?? "");
+  const [email, setEmail] = useState(editUser?.email ?? "");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("author");
+  const [role, setRole] = useState(editUser?.role ?? "author");
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (editUser) {
-      setName(editUser.name);
-      setUsername(editUser.username);
-      setEmail(editUser.email);
-      setRole(editUser.role);
-      setPassword("");
-    }
-  }, [editUser]);
 
   function validate() {
     const newErrors = {};
@@ -94,7 +83,9 @@ function UserForm({ onAddUser, editUser, onUpdateUser }) {
       if (error.response?.status === 422) {
         setErrors(error.response.data.errors);
       } else {
-        console.log(error);
+        setErrors({
+          form: error.response?.data?.message || error.message,
+        });
       }
     } finally {
       setLoading(false);
@@ -108,6 +99,12 @@ function UserForm({ onAddUser, editUser, onUpdateUser }) {
       </h2>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {errors.form && (
+          <p className="p-3 text-sm text-red-700 bg-red-100 rounded-lg">
+            {errors.form}
+          </p>
+        )}
+
         <div>
           <label className="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-200">
             Nama:

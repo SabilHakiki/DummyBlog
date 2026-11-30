@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { appUrl } from "../api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import Avatar from "./avatar";
 import PasswordForm from "./PasswordForm";
 import ProfileForm from "./ProfileForm";
@@ -27,10 +26,6 @@ function Profile() {
   if (showPassword) {
     return <PasswordForm onCancel={() => setShowPassword(false)} />;
   }
-
-  const avatarUrl = currentUser.avatar
-    ? `${appUrl}/storage/${currentUser.avatar}`
-    : null;
 
   const fields = [
     ["Email", currentUser.email],

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import api, { appUrl } from "../api";
+import api from "../api";
 import DOMPurify from "dompurify";
 import { articleImageUrl } from "../utils/imageUrl";
 

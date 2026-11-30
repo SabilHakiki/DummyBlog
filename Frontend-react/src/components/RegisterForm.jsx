@@ -22,7 +22,7 @@ function RegisterForm() {
     setLoading(true);
 
     try {
-      const response = await api.post("/register", {
+      await api.post("/register", {
         name,
         username,
         email,

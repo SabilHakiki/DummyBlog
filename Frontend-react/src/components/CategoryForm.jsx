@@ -1,6 +1,6 @@
 import { useState } from "react";
 import api from "../api";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 
 function CategoryForm({ category, onSaved, onCancel }) {
   const { showToast } = useToast();

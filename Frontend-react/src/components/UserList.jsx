@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import UserCard from "./UserCard";
 import UserForm from "./UserForm";
 import api from "../api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 
 function UserList() {
   const { currentUser } = useAuth();
@@ -68,6 +68,7 @@ function UserList() {
       {isAdmin && (
         <div>
           <UserForm
+            key={editUser?.id ?? "new"}
             onAddUser={handleAddUser}
             onUpdateUser={handleUpdateUser}
             editUser={editUser}

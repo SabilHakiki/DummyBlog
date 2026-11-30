@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useState } from "react";
 import api from "../api";
-
-const AuthContext = createContext();
+import { useAsyncEffect } from "../hooks/useAsyncEffect";
+import { AuthContext } from "./auth";
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -20,7 +20,7 @@ export function AuthProvider({ children }) {
       const response = await api.get("/me");
 
       setCurrentUser(response.data);
-    } catch (error) {
+    } catch {
       setCurrentUser(null);
       localStorage.removeItem("token");
     } finally {
@@ -28,9 +28,7 @@ export function AuthProvider({ children }) {
     }
   }
 
-  useEffect(() => {
-    checkAuth();
-  }, []);
+  useAsyncEffect(() => checkAuth(), []);
 
   async function login(email, password) {
     const response = await api.post("/login", {
@@ -46,7 +44,9 @@ export function AuthProvider({ children }) {
   async function logout() {
     try {
       await api.post("/logout");
-    } catch (error) {}
+    } catch {
+      // Logout server bersifat best-effort; token lokal tetap dihapus.
+    }
 
     localStorage.removeItem("token");
     setCurrentUser(null);
@@ -65,8 +65,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }

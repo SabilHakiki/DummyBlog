@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAsyncEffect } from "../hooks/useAsyncEffect";
 import api from "../api";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../hooks/useToast";
 
 function Articles() {
   const [articles, setArticles] = useState([]);
@@ -54,22 +55,16 @@ function Articles() {
     }
   }
 
-  useEffect(() => {
-    async function fetchCategories() {
-      try {
-        const response = await api.get("/categories");
-        setCategories(response.data);
-      } catch {
-        // kalau gagal, pilihan kategori kosong saja; daftar artikel tetap tampil
-      }
+  useAsyncEffect(async () => {
+    try {
+      const response = await api.get("/categories");
+      setCategories(response.data);
+    } catch {
+      // kalau gagal, pilihan kategori kosong saja; daftar artikel tetap tampil
     }
-
-    fetchCategories();
   }, []);
 
-  useEffect(() => {
-    fetchArticles(1);
-  }, [status, categoryId, sort, direction]);
+  useAsyncEffect(() => fetchArticles(1), [status, categoryId, sort, direction]);
 
   function handleSearch(e) {
     e.preventDefault();
