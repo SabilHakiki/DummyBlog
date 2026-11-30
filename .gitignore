@@ -1,0 +1,40 @@
+# =========================
+# Laravel Backend
+# =========================
+
+Backend-laravel/.env
+Backend-laravel/.env.*
+!Backend-laravel/.env.example
+
+Backend-laravel/vendor/
+Backend-laravel/node_modules/
+
+# Laravel generated files
+Backend-laravel/storage/*.key
+
+
+# =========================
+# React Frontend
+# =========================
+
+Frontend-react/.env
+Frontend-react/.env.*
+!Frontend-react/.env.example
+
+Frontend-react/node_modules/
+Frontend-react/dist/
+
+
+# =========================
+# OS
+# =========================
+
+.DS_Store
+Thumbs.db
+
+
+# =========================
+# IDE
+# =========================
+
+.vscode/
