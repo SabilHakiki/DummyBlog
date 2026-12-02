@@ -26,6 +26,7 @@ const Categories = lazy(() => import("./components/Categories"));
 const Bookmarks = lazy(() => import("./components/Bookmarks"));
 const BlogList = lazy(() => import("./components/BlogList"));
 const BlogPost = lazy(() => import("./components/BlogPost"));
+const AuthorPage = lazy(() => import("./components/AuthorPage"));
 
 const savedTheme = localStorage.getItem("theme");
 document.documentElement.classList.toggle("dark", savedTheme !== "light");
@@ -37,55 +38,55 @@ function App() {
         <BrowserRouter>
           <Suspense fallback={<div className="p-6 text-center">Loading...</div>}>
             <Routes>
-            <Route path="/login" element={<LoginForm />} />
-            <Route path="/register" element={<RegisterForm />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-
-            <Route
-              element={
-                <ProtectedRoute>
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-
-              {/* Blog versi dashboard: tetap pakai sidebar, komentar tetap bisa dipakai */}
-              <Route path="/dashboard/blog" element={<BlogList />} />
-              <Route path="/dashboard/blog/:slug" element={<BlogPost />} />
-              <Route path="/bookmarks" element={<Bookmarks />} />
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/register" element={<RegisterForm />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
 
               <Route
-                path="/users"
                 element={
-                  <RoleProtectedRoute roles={["admin", "author"]}>
-                    <UserList />
-                  </RoleProtectedRoute>
+                  <ProtectedRoute>
+                    <Layout />
+                  </ProtectedRoute>
                 }
-              />
+              >
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/dashboard/blog" element={<BlogList />} />
+                <Route path="/dashboard/blog/:slug" element={<BlogPost />} />
+                <Route path="/dashboard/authors/:username" element={<AuthorPage />} />
+                <Route path="/bookmarks" element={<Bookmarks />} />
 
-              <Route path="/articles" element={<Articles />} />
-              <Route path="/articles/create" element={<ArticleForm />} />
-              <Route path="/articles/:id" element={<ArticleDetail />} />
-              <Route path="/articles/:id/edit" element={<ArticleEdit />} />
-              <Route path="/trash" element={<Trash />} />
+                <Route
+                  path="/users"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <UserList />
+                    </RoleProtectedRoute>
+                  }
+                />
 
-              <Route path="/profile" element={<Profile />} />
-              <Route
-                path="/categories"
-                element={
-                  <AdminRoute>
-                    <Categories />
-                  </AdminRoute>
-                }
-              />
-            </Route>
-            <Route element={<PublicLayout />}>
-              <Route path="/blog" element={<BlogList />} />
-              <Route path="/blog/:slug" element={<BlogPost />} />
-            </Route>
+                <Route path="/articles" element={<Articles />} />
+                <Route path="/articles/create" element={<ArticleForm />} />
+                <Route path="/articles/:id" element={<ArticleDetail />} />
+                <Route path="/articles/:id/edit" element={<ArticleEdit />} />
+                <Route path="/trash" element={<Trash />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route
+                  path="/categories"
+                  element={
+                    <AdminRoute>
+                      <Categories />
+                    </AdminRoute>
+                  }
+                />
+              </Route>
+
+              <Route element={<PublicLayout />}>
+                <Route path="/blog" element={<BlogList />} />
+                <Route path="/blog/:slug" element={<BlogPost />} />
+                <Route path="/authors/:username" element={<AuthorPage />} />
+              </Route>
             </Routes>
           </Suspense>
         </BrowserRouter>

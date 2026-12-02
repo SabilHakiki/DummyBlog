@@ -18,7 +18,7 @@ function Trash() {
 
       const response = await api.get("/trash");
 
-      setArticles(response.data.data);
+      const pld=response.data; setArticles(pld.data ?? []);
     } catch (error) {
       setError(error.response?.data?.message || "Gagal mengambil data Trash");
     } finally {

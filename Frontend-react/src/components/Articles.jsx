@@ -42,11 +42,11 @@ function Articles() {
         },
       });
 
-      setArticles(response.data.data);
-
+      const payload = response.data;
+      setArticles(payload.data ?? []);
       setPagination({
-        current_page: response.data.current_page,
-        last_page: response.data.last_page,
+        current_page: payload.meta?.current_page ?? payload.current_page ?? 1,
+        last_page: payload.meta?.last_page ?? payload.last_page ?? 1,
       });
     } catch (error) {
       setError(error.response?.data?.message || error.message);

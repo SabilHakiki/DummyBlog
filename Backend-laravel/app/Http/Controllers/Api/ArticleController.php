@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreArticleRequest;
+use App\Http\Requests\UpdateArticleRequest;
+use App\Http\Resources\ArticleResource;
 use App\Models\Post;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Stevebauman\Purify\Facades\Purify;
 
@@ -13,123 +15,90 @@ class ArticleController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Post::with(['author', 'category']);
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:draft,published'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'sort' => ['nullable', 'in:title,status,created_at,views_count'],
+            'direction' => ['nullable', 'in:asc,desc'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
 
-        $user = Auth::user();
+        $query = Post::query()->with(['author:id,name,username,avatar', 'category:id,name,slug']);
 
-        if ($user?->role === 'author') {
+        $user = $request->user();
+        if ($user?->isAuthor()) {
             $query->where('author_id', $user->id);
         }
 
-        // FILTER SEARCH
-        $query->when($request->filled('search'), function ($query) use ($request) {
-            $query->where('title', 'like', '%' . $request->search . '%');
+        $query->when($validated['search'] ?? null, function ($query, $search) {
+            $term = trim($search);
+            $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $term) . '%';
+            $query->where(function ($query) use ($like) {
+                $query->where('title', 'like', $like)->orWhere('body', 'like', $like);
+            });
         });
-        $query->when($request->filled('status'), function ($query) use ($request) {
-            $query->where('status', $request->status);
-        });
-        $query->when($request->filled('category_id'), function ($query) use ($request) {
-            $query->where('category_id', $request->category_id);
-        });
+        $query->when($validated['status'] ?? null, fn($query, $status) => $query->where('status', $status));
+        $query->when($validated['category_id'] ?? null, fn($query, $categoryId) => $query->where('category_id', $categoryId));
 
-        // SORTIR TABLE
-        $sortable = ['title', 'status', 'created_at'];
-        $sort = in_array($request->input('sort'), $sortable, true)
-            ? $request->input('sort')
-            : 'created_at';
-        $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
+        $sort = $validated['sort'] ?? 'created_at';
+        $direction = $validated['direction'] ?? 'desc';
 
         $articles = $query->orderBy($sort, $direction)
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
 
-
-        return response()->json($articles);
+        return ArticleResource::collection($articles);
     }
 
-    public function show(Post $article)
+    public function show(Request $request, Post $article)
     {
-        $user = Auth::user();
+        $this->authorize('view', $article);
 
-
-        $article->load(['author', 'category']);
-
-        return response()->json($article);
+        $article->load(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug']);
+        $request->attributes->set('include_body', true);
+        return new ArticleResource($article);
     }
 
-    public function allArticles(Request $request)
+    public function store(StoreArticleRequest $request)
     {
-        $query = Post::with(['author', 'category']);
-
-        $query->when($request->filled('search'), function ($query) use ($request) {
-            $query->where('title', 'like', '%' . $request->search . '%');
-        });
-
-        $articles = $query
-            ->where('status', 'published')
-            ->latest()
-            ->paginate(12)
-            ->withQueryString();
-
-        return response()->json($articles);
-    }
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'category_id' => 'required|exists:categories,id',
-            'body' => 'required|string',
-            'status' => 'required|in:draft,published',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-        ]);
+        $validated = $request->validated();
 
         $imagePath = null;
-
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('articles', 'public');
         }
 
         $article = Post::create([
             'title' => $validated['title'],
-            'author_id' => Auth::id(),
+            'author_id' => $request->user()->id,
             'category_id' => $validated['category_id'],
             'body' => Purify::clean($validated['body']),
             'status' => $validated['status'],
             'image' => $imagePath,
         ]);
 
-        $article->load(['author', 'category']);
+        $article->load(['author:id,name,username,avatar', 'category:id,name,slug']);
 
-        return response()->json([
-            'message' => 'Article berhasil dibuat',
-            'article' => $article,
-        ], 201);
+        $request->attributes->set('include_body', true);
+        return (new ArticleResource($article))
+            ->additional(['message' => 'Article berhasil dibuat'])
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function update(Request $request, Post $article)
+    public function update(UpdateArticleRequest $request, Post $article)
     {
-        $user = Auth::user();
-
-        if ($user->role === 'author' && $article->author_id !== $user->id) {
-            return response()->json([
-                'message' => 'Kamu tidak memiliki akses untuk mengedit article ini',
-            ], 403);
-        }
-
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'category_id' => 'required|exists:categories,id',
-            'body' => 'required|string',
-            'status' => 'required|in:draft,published',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-        ]);
+        $validated = $request->validated();
 
         $imagePath = $article->image;
-
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('articles', 'public');
+            $newPath = $request->file('image')->store('articles', 'public');
+            if ($article->image && ! filter_var($article->image, FILTER_VALIDATE_URL)) {
+                Storage::disk('public')->delete($article->image);
+            }
+            $imagePath = $newPath;
         }
 
         $article->update([
@@ -140,23 +109,17 @@ class ArticleController extends Controller
             'image' => $imagePath,
         ]);
 
-        $article->load(['author', 'category']);
+        $article->load(['author:id,name,username,avatar', 'category:id,name,slug']);
 
-        return response()->json([
+        $request->attributes->set('include_body', true);
+        return (new ArticleResource($article))->additional([
             'message' => 'Article berhasil diperbarui',
-            'article' => $article,
         ]);
     }
 
-    public function destroy(Post $article)
+    public function destroy(Request $request, Post $article)
     {
-        $user = Auth::user();
-
-        if ($user->role === 'author' && $article->author_id !== $user->id) {
-            return response()->json([
-                'message' => 'Kamu tidak memiliki akses untuk menghapus article ini',
-            ], 403);
-        }
+        $this->authorize('delete', $article);
 
         $article->delete();
 
@@ -165,35 +128,25 @@ class ArticleController extends Controller
         ]);
     }
 
-    public function trash()
+    public function trash(Request $request)
     {
-        $user = Auth::user();
+        $user = $request->user();
 
-        $query = Post::onlyTrashed()
-            ->with(['author', 'category']);
+        $query = Post::onlyTrashed()->with(['author:id,name,username,avatar', 'category:id,name,slug']);
 
-        if ($user->role === 'author') {
+        if ($user->isAuthor()) {
             $query->where('author_id', $user->id);
         }
 
-        $articles = $query
-            ->latest('deleted_at')
-            ->paginate(10);
+        $articles = $query->latest('deleted_at')->paginate(10)->withQueryString();
 
-        return response()->json($articles);
+        return ArticleResource::collection($articles);
     }
 
-    public function restore($id)
+    public function restore(Request $request, $id)
     {
-        $user = Auth::user();
-
         $article = Post::onlyTrashed()->findOrFail($id);
-
-        if ($user->role === 'author' && $article->author_id !== $user->id) {
-            return response()->json([
-                'message' => 'Kamu tidak memiliki akses untuk mengembalikan article ini',
-            ], 403);
-        }
+        $this->authorize('restore', $article);
 
         $article->restore();
 
@@ -202,19 +155,12 @@ class ArticleController extends Controller
         ]);
     }
 
-    public function forceDelete($id)
+    public function forceDelete(Request $request, $id)
     {
-        $user = Auth::user();
         $article = Post::onlyTrashed()->findOrFail($id);
+        $this->authorize('forceDelete', $article);
 
-        if ($user->role === 'author' && $article->author_id !== $user->id) {
-            return response()->json([
-                'message' => 'Kamu tidak memiliki akses untuk menghapus article ini',
-            ], 403);
-        }
-        $article = Post::onlyTrashed()->findOrFail($id);
-
-        if ($article->image) {
+        if ($article->image && ! filter_var($article->image, FILTER_VALIDATE_URL)) {
             Storage::disk('public')->delete($article->image);
         }
 

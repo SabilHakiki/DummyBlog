@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ArticleResource;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostReaction;
@@ -17,9 +18,9 @@ class DashboardController extends Controller
         $draftArticles = Post::where('status', 'draft')->count();
         $totalCategories = Category::count();
 
-        $totalViews = PostView::count();
-        $totalLikes = PostReaction::where('type', PostReaction::LIKE)->count();
-        $totalBookmarks = PostReaction::where('type', PostReaction::BOOKMARK)->count();
+        $totalViews = (int) PostView::count();
+        $totalLikes = (int) PostReaction::where('type', PostReaction::LIKE)->count();
+        $totalBookmarks = (int) PostReaction::where('type', PostReaction::BOOKMARK)->count();
 
         $today = now()->startOfDay();
         $viewsByDate = PostView::query()
@@ -28,55 +29,36 @@ class DashboardController extends Controller
             ->groupBy('view_date')
             ->pluck('total', 'view_date');
 
-        $viewsTrend = collect(range(6, 0))
-            ->map(function ($daysAgo) use ($today, $viewsByDate) {
-                $date = $today->copy()->subDays($daysAgo);
+        $viewsTrend = collect(range(6, 0))->map(function ($daysAgo) use ($today, $viewsByDate) {
+            $date = $today->copy()->subDays($daysAgo);
+            return [
+                'date' => $date->toDateString(),
+                'total' => (int) ($viewsByDate[$date->toDateString()] ?? 0),
+            ];
+        })->values();
 
-                return [
-                    'date' => $date->toDateString(),
-                    'total' => (int) ($viewsByDate[$date->toDateString()] ?? 0),
-                ];
-            })
-            ->values();
-
-        $viewsByCategory = Post::query()
-            ->with('category:id,name')
-            ->get(['id', 'category_id', 'views_count'])
-            ->groupBy('category_id')
-            ->map(function ($posts) {
-                return [
-                    'name' => $posts->first()->category?->name ?? 'Tanpa kategori',
-                    'total' => (int) $posts->sum('views_count'),
-                ];
-            })
-            ->sortByDesc('total')
+        $viewsByCategory = Category::query()
+            ->leftJoin('posts', 'posts.category_id', '=', 'categories.id')
+            ->selectRaw('categories.id, categories.name, coalesce(sum(posts.views_count), 0) as total')
+            ->groupBy('categories.id', 'categories.name')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn($row) => ['name' => $row->name, 'total' => (int) $row->total])
             ->values();
 
         $popularArticles = Post::query()
-            ->with(['author:id,name,avatar', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar', 'category:id,name,slug'])
             ->withCount([
                 'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
                 'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
             ->where('status', 'published')
-            ->get()
-            ->sortByDesc(fn(Post $post) => $post->popularityScore())
-            ->take(5)
-            ->map(fn(Post $post) => [
-                'id' => $post->id,
-                'slug' => $post->slug,
-                'title' => $post->title,
-                'image' => $post->image,
-                'created_at' => $post->created_at,
-                'views_count' => (int) $post->views_count,
-                'likes_count' => (int) $post->likes_count,
-                'bookmarks_count' => (int) $post->bookmarks_count,
-                'comments_count' => (int) $post->comments_count,
-            ])
-            ->values();
+            ->orderByRaw('(views_count + (likes_count * 3) + (bookmarks_count * 2) + (comments_count * 2)) desc')
+            ->limit(5)
+            ->get();
 
-        $recentArticles = Post::with(['author', 'category'])
+        $recentArticles = Post::with(['author:id,name,username,avatar', 'category:id,name,slug'])
             ->withCount([
                 'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
@@ -95,8 +77,8 @@ class DashboardController extends Controller
             'total_bookmarks' => $totalBookmarks,
             'views_trend' => $viewsTrend,
             'views_by_category' => $viewsByCategory,
-            'popular_articles' => $popularArticles,
-            'recent_articles' => $recentArticles,
+            'popular_articles' => ArticleResource::collection($popularArticles)->resolve(),
+            'recent_articles' => ArticleResource::collection($recentArticles)->resolve(),
         ]);
     }
 }

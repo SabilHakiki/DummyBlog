@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ArticleResource;
 use App\Models\Post;
 use App\Models\PostReaction;
 use Illuminate\Http\Request;
@@ -59,24 +60,16 @@ class ReactionController extends Controller
 
         $posts = Post::whereIn('id', $bookmarkedIds)
             ->where('status', 'published')
-            ->with(['author:id,name,avatar', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar', 'category:id,name,slug'])
             ->withCount([
+                'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
                 'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
             ->latest()
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
-        return response()->json($posts->through(fn(Post $post) => [
-            'id' => $post->id,
-            'slug' => $post->slug,
-            'title' => $post->title,
-            'image' => $post->image,
-            'category' => $post->category,
-            'author' => $post->author,
-            'created_at' => $post->created_at,
-            'likes_count' => $post->likes_count,
-            'liked' => $post->likes()->where('user_id', $user->id)->exists(),
-        ]));
+        return ArticleResource::collection($posts);
     }
 }

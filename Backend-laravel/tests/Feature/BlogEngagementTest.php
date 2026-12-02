@@ -23,17 +23,17 @@ class BlogEngagementTest extends TestCase
         $this->withHeader('X-View-Token', 'token-a')
             ->getJson($url)
             ->assertOk()
-            ->assertJsonPath('views_count', 1);
+            ->assertJsonPath('data.views_count', 1);
 
         $this->withHeader('X-View-Token', 'token-a')
             ->getJson($url)
             ->assertOk()
-            ->assertJsonPath('views_count', 1);
+            ->assertJsonPath('data.views_count', 1);
 
         $this->withHeader('X-View-Token', 'token-b')
             ->getJson($url)
             ->assertOk()
-            ->assertJsonPath('views_count', 2);
+            ->assertJsonPath('data.views_count', 2);
 
         $this->assertSame(2, $post->fresh()->views_count);
         $this->assertSame(2, PostView::where('post_id', $post->id)->count());
@@ -58,8 +58,8 @@ class BlogEngagementTest extends TestCase
 
         $this->getJson('/api/public/articles/popular')
             ->assertOk()
-            ->assertJsonPath('0.title', 'Paling Populer')
-            ->assertJsonPath('0.likes_count', 5);
+            ->assertJsonPath('data.0.title', 'Paling Populer')
+            ->assertJsonPath('data.0.likes_count', 5);
     }
 
     public function test_dashboard_returns_live_view_statistics(): void

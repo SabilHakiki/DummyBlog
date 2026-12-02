@@ -34,7 +34,7 @@ function ArticleEdit() {
           api.get("/categories"),
         ]);
 
-        const article = articleResponse.data;
+        const article = articleResponse.data?.data ?? articleResponse.data;
 
         setTitle(article.title);
         setCategoryId(article.category_id);

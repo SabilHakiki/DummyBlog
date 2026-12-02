@@ -17,7 +17,7 @@ function ArticleDetail() {
       try {
         const response = await api.get(`/articles/${id}`);
 
-        setArticle(response.data);
+        setArticle(response.data?.data ?? response.data);
       } catch (error) {
         setError(error.response?.data?.message || "gagal mengambil artikel");
       } finally {

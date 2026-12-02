@@ -32,8 +32,8 @@ function UserForm({ onAddUser, editUser, onUpdateUser }) {
       }
     }
 
-    if (!editUser && password.length < 5) {
-      newErrors.password = "Password minimal 5 karakter";
+    if (!editUser && password.length < 8) {
+      newErrors.password = "Password minimal 8 karakter";
     }
 
     return newErrors;

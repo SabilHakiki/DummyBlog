@@ -19,8 +19,8 @@ function UserList() {
     async function fetchUsers() {
       try {
         const response = await api.get("/users");
-
-        setUsers(response.data);
+        const payload = response.data;
+        setUsers(Array.isArray(payload) ? payload : payload.data ?? []);
       } catch (error) {
         setError(error.response?.data?.message || error.message);
       } finally {
@@ -32,7 +32,8 @@ function UserList() {
   }, []);
 
   function handleAddUser(newUser) {
-    setUsers([...users, newUser]);
+    const u = newUser?.data ?? newUser;
+    setUsers([...users, u]);
   }
 
   function handleEditUser(user) {
@@ -40,10 +41,8 @@ function UserList() {
   }
 
   function handleUpdateUser(updatedUser) {
-    setUsers(
-      users.map((user) => (user.id === updatedUser.id ? updatedUser : user)),
-    );
-
+    const u = updatedUser?.data ?? updatedUser;
+    setUsers(users.map((user) => (user.id === u.id ? u : user)));
     setEditUser(null);
   }
 

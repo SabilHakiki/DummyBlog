@@ -19,6 +19,7 @@ class ProfileController extends Controller
                 'required',
                 'string',
                 'max:255',
+                'alpha_dash:ascii',
                 Rule::unique('users', 'username')->ignore($user->id),
             ],
             'email' => [
@@ -28,6 +29,12 @@ class ProfileController extends Controller
             ],
             'phone' => 'nullable|string|max:20',
             'bio' => 'nullable|string|max:500',
+            'headline' => 'nullable|string|max:120',
+            'location' => 'nullable|string|max:120',
+            'website' => 'nullable|url|max:255',
+            'github' => 'nullable|string|max:100',
+            'twitter' => 'nullable|string|max:100',
+            'linkedin' => 'nullable|string|max:100',
             'avatar' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
@@ -46,7 +53,7 @@ class ProfileController extends Controller
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui',
-            'user' => $user,
+            'user' => (new \App\Http\Resources\UserResource($user->fresh()))->resolve(),
         ]);
     }
 }

@@ -23,6 +23,8 @@ class User extends Authenticatable
      */
     protected $guarded = ['id'];
 
+    protected $appends = ['avatar_url'];
+
 
     /**
      * The attributes that should be hidden for serialization.
@@ -55,6 +57,39 @@ class User extends Authenticatable
     public function reactions(): HasMany
     {
         return $this->hasMany(PostReaction::class);
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (! $this->avatar) {
+            return null;
+        }
+
+        if (filter_var($this->avatar, FILTER_VALIDATE_URL)) {
+            return $this->avatar;
+        }
+
+        return asset('storage/' . ltrim($this->avatar, '/'));
+    }
+
+    public function publicProfile(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'username' => $this->username,
+            'avatar' => $this->avatar,
+            'avatar_url' => $this->avatar_url,
+            'bio' => $this->bio,
+            'headline' => $this->headline,
+            'location' => $this->location,
+            'website' => $this->website,
+            'github' => $this->github,
+            'twitter' => $this->twitter,
+            'linkedin' => $this->linkedin,
+            'role' => $this->role,
+            'created_at' => $this->created_at,
+        ];
     }
 
     // Tautan reset di email mengarah ke halaman React, bukan route Blade

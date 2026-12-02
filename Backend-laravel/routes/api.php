@@ -1,26 +1,21 @@
 <?php
 
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\UserController;
-use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ArticleController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
-use App\Http\Controllers\Api\ProfileController;
-use App\Http\Controllers\Api\PublicArticleController;
 use App\Http\Controllers\Api\CommentController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PasswordController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PublicArticleController;
 use App\Http\Controllers\Api\ReactionController;
+use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-
-// Route::middleware('throttle:10,1')->group(
-// function () {
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [AuthController::class, 'register']);
-// }
-// );
 
 Route::middleware('throttle:6,1')->group(function () {
     Route::post('/forgot-password', [PasswordController::class, 'forgot']);
@@ -28,11 +23,11 @@ Route::middleware('throttle:6,1')->group(function () {
 });
 
 Route::prefix('public')->middleware('throttle:60,1')->group(function () {
-    Route::get('/articles', [PublicArticleController::class, 'index']);
-    // Harus sebelum /articles/{key} supaya "popular" tidak dibaca sebagai slug.
+    Route::get('/articles', [PublicArticleController::class, 'index'])->name('public.articles.index');
     Route::get('/articles/popular', [PublicArticleController::class, 'popular']);
-    Route::get('/articles/{key}', [PublicArticleController::class, 'show']);
+    Route::get('/articles/{key}', [PublicArticleController::class, 'show'])->name('public.articles.show');
     Route::get('/categories', [PublicArticleController::class, 'categories']);
+    Route::get('/authors/{username}', [PublicArticleController::class, 'author']);
     Route::get('/articles/{key}/comments', [CommentController::class, 'index']);
 });
 
@@ -41,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/users', [UserController::class, 'store']);
     Route::put('/users/{user}', [UserController::class, 'update']);
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
+
     Route::post('/profile', [ProfileController::class, 'update']);
     Route::put('/password', [PasswordController::class, 'update']);
 
@@ -50,10 +46,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me/reactions', function (Request $request) {
         $reactions = $request->user()->reactions();
-
         return response()->json([
-            'liked' => (clone $reactions)->where('type', 'like')->pluck('post_id'),
-            'bookmarked' => (clone $reactions)->where('type', 'bookmark')->pluck('post_id'),
+            'liked' => (clone $reactions)->where('type', 'like')->pluck('post_id')->values(),
+            'bookmarked' => (clone $reactions)->where('type', 'bookmark')->pluck('post_id')->values(),
         ]);
     });
 
@@ -62,9 +57,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/articles/{post}/bookmark', [ReactionController::class, 'bookmark']);
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
-    Route::get('/articles', [ArticleController::class, 'index']);
+    Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
     Route::post('/articles', [ArticleController::class, 'store']);
-    Route::get('/articles/{article}', [ArticleController::class, 'show']);
+    Route::get('/articles/{article}', [ArticleController::class, 'show'])->name('articles.show');
     Route::put('/articles/{article}', [ArticleController::class, 'update']);
     Route::delete('/articles/{article}', [ArticleController::class, 'destroy']);
 
@@ -73,20 +68,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/trash/{id}', [ArticleController::class, 'forceDelete']);
 
     Route::get('/categories', [CategoryController::class, 'index']);
-
     Route::middleware('admin')->group(function () {
         Route::post('/categories', [CategoryController::class, 'store']);
         Route::put('/categories/{category}', [CategoryController::class, 'update']);
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
     });
 
-
-    Route::post('/articles/{id}/comments', [CommentController::class, 'store'])
-        ->middleware('throttle:10,1');
+    Route::post('/articles/{id}/comments', [CommentController::class, 'store'])->middleware('throttle:10,1');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
 
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', function (Request $request) {
-        return response()->json($request->user());
-    });
+    Route::get('/me', fn(Request $request) => (new \App\Http\Resources\UserResource($request->user()))->resolve());
 });
