@@ -36,7 +36,9 @@ function App() {
     <ToastProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Suspense fallback={<div className="p-6 text-center">Loading...</div>}>
+          <Suspense
+            fallback={<div className="p-6 text-center">Loading...</div>}
+          >
             <Routes>
               <Route path="/login" element={<LoginForm />} />
               <Route path="/register" element={<RegisterForm />} />
@@ -54,7 +56,10 @@ function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/dashboard/blog" element={<BlogList />} />
                 <Route path="/dashboard/blog/:slug" element={<BlogPost />} />
-                <Route path="/dashboard/authors/:username" element={<AuthorPage />} />
+                <Route
+                  path="/dashboard/authors/:username"
+                  element={<AuthorPage />}
+                />
                 <Route path="/bookmarks" element={<Bookmarks />} />
 
                 <Route
