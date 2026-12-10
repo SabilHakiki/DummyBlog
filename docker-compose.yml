@@ -1,0 +1,37 @@
+services:
+  backend:
+    image: php:8.3-cli
+    working_dir: /var/www/html
+    volumes:
+      - ./Backend-laravel:/var/www/html
+    ports:
+      - "8000:8000"
+    command: >-
+      sh -c "apt-get update && apt-get install -y git unzip libonig-dev libzip-dev
+      libpng-dev libjpeg62-turbo-dev libwebp-dev default-mysql-client
+      && docker-php-ext-configure gd --with-webp --with-jpeg
+      && docker-php-ext-install gd pdo_mysql mbstring exif pcntl bcmath zip
+      && (command -v composer >/dev/null || (curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer))
+      && (test -f .env || cp .env.example .env)
+      && (test -f database/database.sqlite || touch database/database.sqlite)
+      && composer install --no-interaction
+      && (php artisan key:generate --no-interaction || true)
+      && php artisan migrate --force
+      && php artisan storage:link || true
+      && php artisan serve --host=0.0.0.0 --port=8000"
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./Frontend-react:/app
+    ports:
+      - "5173:5173"
+    environment:
+      # Proxy /api di Vite diarahkan ke service backend di jaringan Docker,
+      # dan panggilan axios dibuat relatif (VITE_APP_URL kosong).
+      VITE_PROXY_TARGET: http://backend:8000
+      VITE_APP_URL: ""
+    depends_on:
+      - backend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"

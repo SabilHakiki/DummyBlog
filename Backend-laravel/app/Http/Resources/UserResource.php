@@ -29,6 +29,7 @@ class UserResource extends JsonResource
             'published_posts_count' => $this->when(isset($this->published_posts_count), (int) ($this->published_posts_count ?? 0)),
             'total_views' => $this->when(isset($this->total_views), (int) ($this->total_views ?? 0)),
             'total_likes' => $this->when(isset($this->total_likes), (int) ($this->total_likes ?? 0)),
+            'followers_count' => $this->when(isset($this->followers_count), (int) ($this->followers_count ?? 0)),
             'created_at' => $this->created_at,
         ];
     }

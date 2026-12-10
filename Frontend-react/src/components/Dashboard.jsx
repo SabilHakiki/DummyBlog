@@ -55,10 +55,11 @@ function Dashboard() {
   }
 
   const stats = [
-    { label: "Total Articles", value: dashboard.total_articles },
-    { label: "Published", value: dashboard.published_articles },
-    { label: "Draft", value: dashboard.draft_articles },
-    { label: "Categories", value: dashboard.total_categories },
+    { label: "Total Artikel", value: dashboard.total_articles },
+    { label: "Terbit", value: dashboard.published_articles },
+    { label: "Draf", value: dashboard.draft_articles },
+    { label: "Terjadwal", value: dashboard.scheduled_articles },
+    { label: "Kategori", value: dashboard.total_categories },
     { label: "Jumlah dibaca", value: dashboard.total_views },
     { label: "Total Suka", value: dashboard.total_likes },
   ];

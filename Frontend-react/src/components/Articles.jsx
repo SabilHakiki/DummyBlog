@@ -21,6 +21,8 @@ function Articles() {
 
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [deleteArticle, setDeleteArticle] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [pagination, setPagination] = useState({
     current_page: 1,
     last_page: 1,
@@ -97,6 +99,39 @@ function Articles() {
     fetchArticles(page);
   }
 
+  function toggleSelected(id) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function toggleSelectAll() {
+    const pageIds = articles.map((article) => article.id);
+    setSelectedIds((prev) =>
+      pageIds.every((id) => prev.includes(id))
+        ? prev.filter((id) => !pageIds.includes(id))
+        : Array.from(new Set([...prev, ...pageIds])),
+    );
+  }
+
+  async function handleBulk(action) {
+    if (selectedIds.length === 0) return;
+    if (action === "trash" && !window.confirm(`Pindahkan ${selectedIds.length} artikel ke sampah?`)) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const response = await api.post("/articles/bulk", { ids: selectedIds, action });
+      showToast(response.data.message);
+      setSelectedIds([]);
+      fetchArticles(pagination.current_page);
+    } catch (error) {
+      showToast(error.response?.data?.message || "Aksi massal gagal", "error");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   async function handleDelete() {
     if (!deleteArticle) {
       return;
@@ -170,7 +205,7 @@ function Articles() {
                 onClick={() => navigate("/articles/create")}
                 className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300"
               >
-                + Add Article
+                + Tambah Artikel
               </button>
             </div>
           </div>
@@ -196,32 +231,61 @@ function Articles() {
               className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
             >
               <option value="">Semua status</option>
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
+              <option value="published">Terbit</option>
+              <option value="scheduled">Terjadwal</option>
+              <option value="draft">Draf</option>
             </select>
           </div>
+
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 px-4 py-3 dark:border-gray-700">
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                {selectedIds.length} dipilih
+              </span>
+              <button type="button" disabled={bulkBusy} onClick={() => handleBulk("publish")} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50">
+                Terbitkan
+              </button>
+              <button type="button" disabled={bulkBusy} onClick={() => handleBulk("draft")} className="rounded-lg bg-yellow-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-yellow-600 disabled:opacity-50">
+                Jadikan draf
+              </button>
+              <button type="button" disabled={bulkBusy} onClick={() => handleBulk("trash")} className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+                Pindah ke sampah
+              </button>
+              <button type="button" disabled={bulkBusy} onClick={() => setSelectedIds([])} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200">
+                Batalkan pilihan
+              </button>
+            </div>
+          )}
 
           {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
               <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-700 dark:text-gray-400">
                 <tr>
+                  <th scope="col" className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label="Pilih semua di halaman ini"
+                      checked={articles.length > 0 && articles.every((a) => selectedIds.includes(a.id))}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
                   <th scope="col" className="px-6 py-3">
                     <button
                       type="button"
                       onClick={() => handleSort("title")}
                       className="uppercase hover:underline"
                     >
-                      Article{sortIndicator("title")}
+                      Judul{sortIndicator("title")}
                     </button>
                   </th>
 
                   <th scope="col" className="px-6 py-3">
-                    Author
+                    Penulis
                   </th>
 
                   <th scope="col" className="px-6 py-3">
-                    Category
+                    Kategori
                   </th>
 
                   <th scope="col" className="px-6 py-3">
@@ -237,10 +301,20 @@ function Articles() {
                   <th scope="col" className="px-6 py-3">
                     <button
                       type="button"
+                      onClick={() => handleSort("views_count")}
+                      className="uppercase hover:underline"
+                    >
+                      Statistik{sortIndicator("views_count")}
+                    </button>
+                  </th>
+
+                  <th scope="col" className="px-6 py-3">
+                    <button
+                      type="button"
                       onClick={() => handleSort("created_at")}
                       className="uppercase hover:underline"
                     >
-                      Created at{sortIndicator("created_at")}
+                      Tanggal{sortIndicator("created_at")}
                     </button>
                   </th>
 
@@ -254,7 +328,7 @@ function Articles() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={8}
                       className="px-6 py-8 text-center text-gray-500"
                     >
                       Loading articles...
@@ -263,7 +337,7 @@ function Articles() {
                 ) : error ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={8}
                       className="px-6 py-8 text-center text-red-600 dark:text-red-400"
                     >
                       {error}
@@ -272,7 +346,7 @@ function Articles() {
                 ) : articles.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={8}
                       className="px-6 py-8 text-center text-gray-500"
                     >
                       No articles found.
@@ -284,6 +358,15 @@ function Articles() {
                       key={article.id}
                       className="border-b bg-white dark:border-gray-700 dark:bg-gray-800"
                     >
+                      <td className="px-4 py-4">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${article.title}`}
+                          checked={selectedIds.includes(article.id)}
+                          onChange={() => toggleSelected(article.id)}
+                        />
+                      </td>
+
                       {/* Article */}
                       <th
                         scope="row"
@@ -306,13 +389,29 @@ function Articles() {
                       <td className="px-6 py-4 text-center">
                         {article.status === "published" ? (
                           <span className="rounded bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-800">
-                            Published
+                            Terbit
+                          </span>
+                        ) : article.status === "scheduled" ? (
+                          <span className="rounded bg-purple-100 px-2.5 py-1 text-xs font-medium text-purple-800">
+                            Terjadwal
+                            {article.published_at && (
+                              <span className="block font-normal">
+                                {formatDate(article.published_at)}
+                              </span>
+                            )}
                           </span>
                         ) : (
                           <span className="rounded bg-yellow-100 px-2.5 py-1 text-xs font-medium text-yellow-800">
-                            Draft
+                            Draf
                           </span>
                         )}
+                      </td>
+
+                      {/* Statistik */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {Number(article.views_count ?? 0).toLocaleString("id-ID")} dibaca ·{" "}
+                        {Number(article.likes_count ?? 0).toLocaleString("id-ID")} suka ·{" "}
+                        {Number(article.comments_count ?? 0).toLocaleString("id-ID")} komentar
                       </td>
 
                       {/* Date */}
@@ -361,7 +460,7 @@ function Articles() {
                                     }
                                     className="block w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-600"
                                   >
-                                    Show
+                                    Lihat
                                   </button>
                                 </li>
 
@@ -373,7 +472,7 @@ function Articles() {
                                     }
                                     className="block w-full px-4 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-600"
                                   >
-                                    Edit
+                                    Ubah
                                   </button>
                                 </li>
 
@@ -386,7 +485,7 @@ function Articles() {
                                     }}
                                     className="block w-full px-4 py-2 text-left text-red-600 hover:bg-red-50 dark:hover:bg-gray-600"
                                   >
-                                    Delete
+                                    Hapus
                                   </button>
                                 </li>
                               </ul>
@@ -404,7 +503,7 @@ function Articles() {
           {/* Pagination */}
           <div className="flex items-center justify-between border-t border-gray-200 p-4 dark:border-gray-700">
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              Page {pagination.current_page} of {pagination.last_page}
+              Halaman {pagination.current_page} dari {pagination.last_page}
             </span>
 
             <div className="flex gap-2">
@@ -414,7 +513,7 @@ function Articles() {
                 onClick={() => handlePageChange(pagination.current_page - 1)}
                 className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
               >
-                Previous
+                Sebelumnya
               </button>
 
               <button
@@ -423,7 +522,7 @@ function Articles() {
                 onClick={() => handlePageChange(pagination.current_page + 1)}
                 className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
               >
-                Next
+                Berikutnya
               </button>
             </div>
           </div>

@@ -58,7 +58,8 @@ class AuthController extends Controller
             'username' => $validated['username'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => 'author',
+            // Akun baru adalah pembaca; admin dapat menaikkan role ke author.
+            'role' => 'reader',
         ]);
 
         return response()->json([

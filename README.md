@@ -36,7 +36,15 @@ Full-stack blog application built with **Laravel** as the REST API backend and *
 - 👤 User profile
 - 🔑 Password management
 - 📄 Pagination
-- 🖼️ Article images
+- 🖼️ Article images (otomatis di-resize & dikonversi ke WebP bila memungkinkan)
+- 🏷️ Tags (banyak tag per artikel, filter di `/blog?tag=...`)
+- 🗓️ Jadwal terbit artikel (`scheduled` + `published_at`)
+- 🔗 Slug manual, excerpt & teks alternatif gambar; slug lama dialihkan otomatis
+- 📖 Artikel terkait, tombol bagikan/salin tautan, progress membaca & daftar isi
+- 👥 Ikuti penulis & notifikasi artikel baru
+- 💬 Balasan komentar, edit komentar, dan antrean moderasi untuk admin
+- 💾 Autosave draf artikel di browser & pratinjau sebelum terbit
+- 🗺️ `sitemap.xml` & RSS feed, halaman Tentang/Kontak publik
 
 ## 👥 User Roles
 
@@ -58,6 +66,13 @@ Author can:
 - Edit their own articles
 - Delete their own articles
 - Manage their own content
+
+### Reader
+
+Akun baru hasil registrasi adalah **reader**. Reader dapat membaca dan
+mengomentari artikel (komentar menunggu moderasi admin), memberi like,
+menyimpan bookmark, dan mengikuti penulis. Admin dapat menaikkan role
+pengguna menjadi author lewat halaman Pengguna.
 
 ## 📁 Project Structure
 
@@ -127,6 +142,25 @@ php artisan db:seed --class=PostViewSeeder
 
 To use MySQL instead, set `DB_CONNECTION=mysql` and the `DB_*` credentials in `.env` before migrating.
 
+Artikel terjadwal diterbitkan otomatis oleh scheduler Laravel. Saat menjalankan
+server di production, pastikan `php artisan schedule:run` berjalan tiap menit
+(mis. lewat cron), atau jadwalkan manual:
+
+```bash
+php artisan posts:publish-scheduled
+```
+
+`FRONTEND_URL` di `.env` backend dipakai untuk URL pada sitemap, RSS, dan
+notifikasi. Formulir kontak mengirim email ke `CONTACT_RECIPIENT`
+(bila kosong, memakai `MAIL_FROM_ADDRESS`).
+
+Alternatif: jalankan semuanya dengan Docker dari root proyek:
+
+```bash
+docker compose up
+# frontend: http://localhost:5173  backend: http://localhost:8000
+```
+
 If you also want to use the built-in Blade pages, build their assets from `Backend-laravel`:
 
 ```bash
@@ -163,6 +197,9 @@ Never upload passwords, API keys, database credentials, or other sensitive infor
 ## 📌 Project Status
 
 This project is currently under development and is being used as a learning and portfolio project for building a full-stack web application with Laravel and React.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the Laravel test suite plus
+frontend lint & build on every push and pull request.
 
 ## 👨‍💻 Author
 

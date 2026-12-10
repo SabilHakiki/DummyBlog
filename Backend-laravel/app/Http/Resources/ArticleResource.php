@@ -23,9 +23,22 @@ class ArticleResource extends JsonResource
             'id' => $this->id,
             'slug' => $this->slug,
             'title' => $this->title,
-            'excerpt' => $this->when($this->body !== null, fn () => self::excerpt((string) $this->body)),
+            'author_id' => $this->author_id,
+            'category_id' => $this->category_id,
+            'excerpt' => $this->when(
+                ! empty($this->excerpt),
+                $this->excerpt,
+                $this->when($this->body !== null, fn () => self::excerpt((string) $this->body))
+            ),
             'body' => $this->when($request->routeIs('articles.show', 'public.articles.show') || $request->attributes->get('include_body'), $this->body),
             'image' => $this->image,
+            'image_alt' => $this->image_alt,
+            'published_at' => $this->published_at,
+            'tags' => $this->whenLoaded('tags', fn () => $this->tags->map(fn ($tag) => [
+                'id' => $tag->id,
+                'name' => $tag->name,
+                'slug' => $tag->slug,
+            ])->values()),
             'status' => $this->when($request->user() !== null, $this->status),
             'category' => $this->whenLoaded('category', fn () => [
                 'id' => $this->category->id,

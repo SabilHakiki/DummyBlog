@@ -225,6 +225,7 @@ function UserForm({ onAddUser, editUser, onUpdateUser }) {
           >
             <option value="author">Author</option>
             <option value="admin">Admin</option>
+            <option value="reader">Pembaca</option>
           </select>
         </div>
 

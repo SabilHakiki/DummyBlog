@@ -27,6 +27,10 @@ const Bookmarks = lazy(() => import("./components/Bookmarks"));
 const BlogList = lazy(() => import("./components/BlogList"));
 const BlogPost = lazy(() => import("./components/BlogPost"));
 const AuthorPage = lazy(() => import("./components/AuthorPage"));
+const NotFound = lazy(() => import("./components/NotFound"));
+const About = lazy(() => import("./components/About"));
+const Contact = lazy(() => import("./components/Contact"));
+const CommentModeration = lazy(() => import("./components/CommentModeration"));
 
 const savedTheme = localStorage.getItem("theme");
 document.documentElement.classList.toggle("dark", savedTheme !== "light");
@@ -71,11 +75,54 @@ function App() {
                   }
                 />
 
-                <Route path="/articles" element={<Articles />} />
-                <Route path="/articles/create" element={<ArticleForm />} />
-                <Route path="/articles/:id" element={<ArticleDetail />} />
-                <Route path="/articles/:id/edit" element={<ArticleEdit />} />
-                <Route path="/trash" element={<Trash />} />
+                <Route
+                  path="/articles"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <Articles />
+                    </RoleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/articles/create"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <ArticleForm />
+                    </RoleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/articles/:id"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <ArticleDetail />
+                    </RoleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/articles/:id/edit"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <ArticleEdit />
+                    </RoleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trash"
+                  element={
+                    <RoleProtectedRoute roles={["admin", "author"]}>
+                      <Trash />
+                    </RoleProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/moderation"
+                  element={
+                    <AdminRoute>
+                      <CommentModeration />
+                    </AdminRoute>
+                  }
+                />
                 <Route path="/profile" element={<Profile />} />
                 <Route
                   path="/categories"
@@ -91,7 +138,11 @@ function App() {
                 <Route path="/blog" element={<BlogList />} />
                 <Route path="/blog/:slug" element={<BlogPost />} />
                 <Route path="/authors/:username" element={<AuthorPage />} />
+                <Route path="/about" element={<About />} />
+                <Route path="/contact" element={<Contact />} />
               </Route>
+
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

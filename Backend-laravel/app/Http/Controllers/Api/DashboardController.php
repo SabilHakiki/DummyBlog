@@ -14,8 +14,9 @@ class DashboardController extends Controller
     public function index()
     {
         $totalArticles = Post::count();
-        $publishedArticles = Post::where('status', 'published')->count();
+        $publishedArticles = Post::visiblePublished()->count();
         $draftArticles = Post::where('status', 'draft')->count();
+        $scheduledArticles = Post::where('status', 'scheduled')->count();
         $totalCategories = Category::count();
 
         $totalViews = (int) PostView::count();
@@ -47,18 +48,18 @@ class DashboardController extends Controller
             ->values();
 
         $popularArticles = Post::query()
-            ->with(['author:id,name,username,avatar', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
                 'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
-            ->where('status', 'published')
+            ->visiblePublished()
             ->orderByRaw('(views_count + (likes_count * 3) + (bookmarks_count * 2) + (comments_count * 2)) desc')
             ->limit(5)
             ->get();
 
-        $recentArticles = Post::with(['author:id,name,username,avatar', 'category:id,name,slug'])
+        $recentArticles = Post::with(['author:id,name,username,avatar', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
@@ -71,6 +72,7 @@ class DashboardController extends Controller
             'total_articles' => $totalArticles,
             'published_articles' => $publishedArticles,
             'draft_articles' => $draftArticles,
+            'scheduled_articles' => $scheduledArticles,
             'total_categories' => $totalCategories,
             'total_views' => $totalViews,
             'total_likes' => $totalLikes,

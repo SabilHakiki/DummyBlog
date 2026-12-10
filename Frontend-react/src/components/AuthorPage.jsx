@@ -5,6 +5,7 @@ import Avatar from "./avatar";
 import BlogCard from "./BlogCard";
 import { useMyReactions } from "../utils/useMyReactions";
 import { useBlogBase } from "../utils/blogPath";
+import { useAuth } from "../hooks/useAuth";
 
 function AuthorPage() {
   const { username } = useParams();
@@ -13,6 +14,9 @@ function AuthorPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const { currentUser } = useAuth();
+  const [following, setFollowing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -38,6 +42,45 @@ function AuthorPage() {
       ignore = true;
     };
   }, [username]);
+
+  useEffect(() => {
+    const authorId = data?.author?.id;
+    if (!authorId || !currentUser || currentUser.id === authorId) return;
+    let ignore = false;
+    api
+      .get(`/authors/${authorId}/follow`)
+      .then((response) => {
+        if (!ignore) setFollowing(Boolean(response.data?.following));
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [data?.author?.id, currentUser]);
+
+  async function toggleFollow() {
+    if (!data?.author?.id) return;
+    setFollowBusy(true);
+    try {
+      const response = await api.post(`/authors/${data.author.id}/follow`);
+      setFollowing(Boolean(response.data?.following));
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              author: {
+                ...prev.author,
+                followers_count: response.data?.followers_count ?? prev.author.followers_count,
+              },
+            }
+          : prev,
+      );
+    } catch {
+      // status tidak berubah
+    } finally {
+      setFollowBusy(false);
+    }
+  }
 
   if (loading)
     return <p className="py-16 text-center text-gray-500">Memuat profil...</p>;
@@ -100,7 +143,25 @@ function AuthorPage() {
               <span>
                 {Number(author.total_likes ?? 0).toLocaleString("id-ID")} suka
               </span>
+              <span>
+                {Number(author.followers_count ?? 0).toLocaleString("id-ID")} pengikut
+              </span>
             </div>
+            {currentUser && currentUser.id !== author.id && (
+              <button
+                type="button"
+                onClick={toggleFollow}
+                disabled={followBusy}
+                aria-pressed={following}
+                className={
+                  following
+                    ? "mt-4 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200"
+                    : "mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                }
+              >
+                {following ? "Mengikuti penulis" : "Ikuti penulis"}
+              </button>
+            )}
             {social.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {social.map((s) => (

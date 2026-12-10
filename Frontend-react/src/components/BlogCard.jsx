@@ -16,12 +16,32 @@ function BlogCard({ article, liked = false, bookmarked = false }) {
   return (
     <article className="flex flex-col overflow-hidden bg-white border border-gray-200 rounded-lg shadow-sm dark:bg-gray-800 dark:border-gray-700">
       <Link to={`${blogBase}/${slug}`} className="block bg-gray-200 aspect-video dark:bg-gray-700">
-        {cover && <img src={cover} alt={article.title} loading="lazy" className="h-50 w-full object-cover" />}
+        {cover ? (
+          <img src={cover} alt={article.image_alt || article.title} loading="lazy" className="h-50 w-full object-cover" />
+        ) : (
+          <span className="flex h-full items-center justify-center text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400">
+            Tanpa gambar
+          </span>
+        )}
       </Link>
 
       <div className="flex flex-col flex-1 p-5">
         {article.category && (
           <span className="self-start px-2 py-1 mb-3 text-xs font-medium text-blue-700 bg-blue-100 rounded dark:text-blue-300 dark:bg-blue-900">{article.category.name}</span>
+        )}
+
+        {article.tags?.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {article.tags.map((tag) => (
+              <Link
+                key={tag.id}
+                to={`${blogBase}?tag=${tag.slug}`}
+                className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+              >
+                #{tag.name}
+              </Link>
+            ))}
+          </div>
         )}
 
         <h2 className="mb-2 text-xl font-bold leading-snug text-gray-900 dark:text-white">

@@ -5,9 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 
@@ -19,20 +21,45 @@ class Post extends Model
 
     protected $casts = [
         'views_count' => 'integer',
+        'published_at' => 'datetime',
     ];
 
-    // Slug dibuat otomatis dari judul, jadi URL tidak memakai id angka
+    // Slug dibuat otomatis dari judul saat artikel baru dibuat.
+    // Setelah itu slug TIDAK berubah hanya karena judul diedit, supaya
+    // URL lama tetap hidup. Bila slug diganti manual, slug lama disimpan
+    // sebagai redirect.
     protected static function booted(): void
     {
         static::creating(function (Post $post) {
-            if (empty($post->slug)) {
-                $post->slug = $post->makeUniqueSlug($post->title);
-            }
+            $post->slug = $post->makeUniqueSlug($post->slug ?: $post->title);
         });
 
         static::updating(function (Post $post) {
-            if ($post->isDirty('title') || empty($post->slug)) {
+            if (empty($post->slug)) {
                 $post->slug = $post->makeUniqueSlug($post->title);
+                return;
+            }
+
+            $post->slug = Str::slug($post->slug) ?: $post->slug;
+
+            if ($post->isDirty('slug') && ! empty($post->getOriginal('slug'))) {
+                try {
+                    DB::table('slug_redirects')->insertOrIgnore([
+                        'post_id' => $post->id,
+                        'old_slug' => $post->getOriginal('slug'),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } catch (\Throwable) {
+                    // Tabel redirect tidak ada (mis. migrasi belum jalan) — abaikan.
+                }
+
+                try {
+                    DB::table('slug_redirects')
+                        ->where('old_slug', $post->slug)
+                        ->delete();
+                } catch (\Throwable) {
+                }
             }
         });
     }
@@ -61,6 +88,30 @@ class Post extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class);
+    }
+
+    /**
+     * Artikel yang boleh dilihat publik: sudah published, atau scheduled
+     * yang waktunya sudah tiba. `published_at` kosong diperlakukan terbit.
+     */
+    public function scopeVisiblePublished(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->where(function (Builder $query) use ($now) {
+            $query->where(function (Builder $query) use ($now) {
+                $query->where('status', 'published')
+                    ->where(fn (Builder $q) => $q->whereNull('published_at')->orWhere('published_at', '<=', $now));
+            })->orWhere(function (Builder $query) use ($now) {
+                $query->where('status', 'scheduled')
+                    ->where('published_at', '<=', $now);
+            });
+        });
     }
 
     public function comments(): HasMany
@@ -115,6 +166,12 @@ class Post extends Model
             $filters['author'] ?? false,
             fn($query, $author) =>
             $query->whereHas('author', fn($query) => $query->where('username', $author))
+        );
+
+        $query->when(
+            $filters['tag'] ?? false,
+            fn($query, $tag) =>
+            $query->whereHas('tags', fn($query) => $query->where('slug', $tag))
         );
     }
 }

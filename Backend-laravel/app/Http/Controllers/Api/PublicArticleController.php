@@ -9,7 +9,9 @@ use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostReaction;
 use App\Models\PostView;
+use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,19 +23,20 @@ class PublicArticleController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
+            'tag' => ['nullable', 'string', 'max:100'],
             'author' => ['nullable', 'string', 'max:100'],
             'sort' => ['nullable', 'in:latest,popular,oldest'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $query = Post::query()
-            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
-                'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
-                'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
+                'reactions as likes_count' => fn ($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn ($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
-            ->where('status', 'published');
+            ->visiblePublished();
 
         $query->when($validated['search'] ?? null, function ($query, $search) {
             $term = trim($search);
@@ -41,17 +44,22 @@ class PublicArticleController extends Controller
             $query->where(function ($query) use ($like) {
                 $query->where('title', 'like', $like)
                     ->orWhere('body', 'like', $like)
-                    ->orWhereHas('author', fn($q) => $q->where('name', 'like', $like)->orWhere('username', 'like', $like))
-                    ->orWhereHas('category', fn($q) => $q->where('name', 'like', $like));
+                    ->orWhereHas('author', fn ($q) => $q->where('name', 'like', $like)->orWhere('username', 'like', $like))
+                    ->orWhereHas('category', fn ($q) => $q->where('name', 'like', $like))
+                    ->orWhereHas('tags', fn ($q) => $q->where('name', 'like', $like));
             });
         });
 
         $query->when($validated['category'] ?? null, function ($query, $category) {
-            $query->whereHas('category', fn($q) => $q->where('slug', $category));
+            $query->whereHas('category', fn ($q) => $q->where('slug', $category));
+        });
+
+        $query->when($validated['tag'] ?? null, function ($query, $tag) {
+            $query->whereHas('tags', fn ($q) => $q->where('slug', $tag));
         });
 
         $query->when($validated['author'] ?? null, function ($query, $author) {
-            $query->whereHas('author', fn($q) => $q->where('username', $author));
+            $query->whereHas('author', fn ($q) => $q->where('username', $author));
         });
 
         $sort = $validated['sort'] ?? 'latest';
@@ -71,13 +79,13 @@ class PublicArticleController extends Controller
     public function popular()
     {
         $articles = Post::query()
-            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
-                'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
-                'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
+                'reactions as likes_count' => fn ($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn ($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
-            ->where('status', 'published')
+            ->visiblePublished()
             ->orderByRaw('(views_count + (likes_count * 3) + (bookmarks_count * 2) + (comments_count * 2)) desc')
             ->orderByDesc('views_count')
             ->limit(5)
@@ -92,40 +100,71 @@ class PublicArticleController extends Controller
         $this->recordView($request, $post);
 
         $post->refresh()
-            ->load(['author:id,name,username,avatar,bio,headline,website,github,twitter,linkedin,location,created_at', 'category:id,name,slug'])
+            ->load(['author:id,name,username,avatar,bio,headline,website,github,twitter,linkedin,location,created_at', 'category:id,name,slug', 'tags:id,name,slug'])
             ->loadCount([
                 'comments',
-                'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
-                'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
+                'reactions as likes_count' => fn ($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn ($query) => $query->where('type', PostReaction::BOOKMARK),
             ]);
 
         $request->attributes->set('include_body', true);
+        $request->attributes->set('canonical_slug', $post->slug);
         return new ArticleResource($post);
+    }
+
+    public function related(string $key)
+    {
+        $post = $this->findPublishedPost($key);
+        $tagIds = $post->tags()->pluck('tags.id');
+
+        $articles = Post::query()
+            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug', 'tags:id,name,slug'])
+            ->withCount([
+                'comments',
+                'reactions as likes_count' => fn ($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn ($query) => $query->where('type', PostReaction::BOOKMARK),
+            ])
+            ->visiblePublished()
+            ->where('id', '!=', $post->id)
+            ->where(function ($query) use ($post, $tagIds) {
+                $query->where('category_id', $post->category_id);
+                if ($tagIds->isNotEmpty()) {
+                    $query->orWhereHas('tags', fn ($q) => $q->whereIn('tags.id', $tagIds));
+                }
+            })
+            ->orderByDesc('views_count')
+            ->latest()
+            ->limit(3)
+            ->get();
+
+        return ArticleResource::collection($articles);
     }
 
     public function author(string $username)
     {
         $author = User::query()
             ->where('username', $username)
-            ->withCount(['posts as published_posts_count' => fn($q) => $q->where('status', 'published')])
+            ->withCount([
+                'followers',
+                'posts as published_posts_count' => fn ($q) => $this->applyVisible($q),
+            ])
             ->firstOrFail();
 
-        $totalViews = (int) Post::where('author_id', $author->id)->where('status', 'published')->sum('views_count');
-        $totalLikes = (int) PostReaction::where('type', PostReaction::LIKE)
-            ->whereHas('post', fn($q) => $q->where('author_id', $author->id)->where('status', 'published'))
+        $visiblePostIds = Post::where('author_id', $author->id)->visiblePublished()->pluck('id');
+        $author->total_views = (int) Post::whereIn('id', $visiblePostIds)->sum('views_count');
+        $author->total_likes = (int) PostReaction::where('type', PostReaction::LIKE)
+            ->whereIn('post_id', $visiblePostIds)
             ->count();
-        $author->total_views = $totalViews;
-        $author->total_likes = $totalLikes;
 
         $articles = Post::query()
-            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug'])
+            ->with(['author:id,name,username,avatar,bio,headline', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
-                'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),
-                'reactions as bookmarks_count' => fn($query) => $query->where('type', PostReaction::BOOKMARK),
+                'reactions as likes_count' => fn ($query) => $query->where('type', PostReaction::LIKE),
+                'reactions as bookmarks_count' => fn ($query) => $query->where('type', PostReaction::BOOKMARK),
             ])
             ->where('author_id', $author->id)
-            ->where('status', 'published')
+            ->visiblePublished()
             ->latest()
             ->paginate(9)
             ->withQueryString();
@@ -136,29 +175,49 @@ class PublicArticleController extends Controller
         ]);
     }
 
-    private function findPublishedPost(string $key)
+    private function findPublishedPost(string $key): Post
     {
-        $query = Post::where('status', 'published');
+        $query = Post::query()->visiblePublished();
 
         if (ctype_digit($key)) {
-            $query->where(function ($query) use ($key) {
+            $post = (clone $query)->where(function ($query) use ($key) {
                 $query->where('slug', $key)->orWhere('id', $key);
-            });
+            })->first();
+
+            if ($post) {
+                return $post;
+            }
         } else {
-            $query->where('slug', $key);
+            $post = (clone $query)->where('slug', $key)->first();
+            if ($post) {
+                return $post;
+            }
         }
 
-        return $query->firstOrFail();
+        // Slug lama yang sudah diganti manual tetap menemukan artikelnya.
+        $redirectPostId = DB::table('slug_redirects')->where('old_slug', $key)->value('post_id');
+        if ($redirectPostId) {
+            $post = (clone $query)->find($redirectPostId);
+            if ($post) {
+                return $post;
+            }
+        }
+
+        abort(404);
     }
 
     private function recordView(Request $request, Post $post): void
     {
         $token = $request->header('X-View-Token');
         $token = is_string($token) ? trim(Str::limit($token, 100, '')) : '';
-        $token = $token !== '' ? $token : null;
 
-        $alreadyViewed = $token !== null
-            && $post->views()->where('view_token', $token)->exists();
+        // Tanpa token tidak dihitung: mencegah bot / muat ulang
+        // menggelembungkan angka views.
+        if ($token === '') {
+            return;
+        }
+
+        $alreadyViewed = $post->views()->where('view_token', $token)->exists();
 
         if ($alreadyViewed) {
             return;
@@ -178,13 +237,13 @@ class PublicArticleController extends Controller
     public function categories()
     {
         $categories = Category::withCount([
-            'posts' => fn($query) => $query->where('status', 'published'),
+            'posts' => fn ($query) => $this->applyVisible($query),
         ])->orderBy('name')->get();
 
         return response()->json(
             $categories
-                ->filter(fn(Category $category) => $category->posts_count > 0)
-                ->map(fn(Category $category) => [
+                ->filter(fn (Category $category) => $category->posts_count > 0)
+                ->map(fn (Category $category) => [
                     'id' => $category->id,
                     'name' => $category->name,
                     'slug' => $category->slug,
@@ -192,5 +251,39 @@ class PublicArticleController extends Controller
                 ])
                 ->values()
         );
+    }
+
+    public function tags()
+    {
+        $tags = Tag::withCount([
+            'posts' => fn ($query) => $this->applyVisible($query->whereColumn('posts.id', 'post_tag.post_id')),
+        ])->orderBy('name')->get();
+
+        return response()->json(
+            $tags
+                ->filter(fn (Tag $tag) => $tag->posts_count > 0)
+                ->map(fn (Tag $tag) => [
+                    'id' => $tag->id,
+                    'name' => $tag->name,
+                    'slug' => $tag->slug,
+                    'posts_count' => $tag->posts_count,
+                ])
+                ->values()
+        );
+    }
+
+    private function applyVisible(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->where(function (Builder $query) use ($now) {
+            $query->where(function (Builder $query) use ($now) {
+                $query->where('status', 'published')
+                    ->where(fn (Builder $q) => $q->whereNull('published_at')->orWhere('published_at', '<=', $now));
+            })->orWhere(function (Builder $query) use ($now) {
+                $query->where('status', 'scheduled')
+                    ->where('published_at', '<=', $now);
+            });
+        });
     }
 }

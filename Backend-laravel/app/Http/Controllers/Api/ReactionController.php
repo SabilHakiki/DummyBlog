@@ -24,8 +24,10 @@ class ReactionController extends Controller
     {
         $user = $request->user();
 
+        $isVisible = Post::visiblePublished()->whereKey($post->id)->exists();
+
         abort_unless(
-            $post->status === 'published' || $user->isAdmin() || $post->author_id === $user->id,
+            $isVisible || $user->isAdmin() || $post->author_id === $user->id,
             404
         );
 
@@ -59,8 +61,8 @@ class ReactionController extends Controller
             ->select('post_id');
 
         $posts = Post::whereIn('id', $bookmarkedIds)
-            ->where('status', 'published')
-            ->with(['author:id,name,username,avatar', 'category:id,name,slug'])
+            ->visiblePublished()
+            ->with(['author:id,name,username,avatar', 'category:id,name,slug', 'tags:id,name,slug'])
             ->withCount([
                 'comments',
                 'reactions as likes_count' => fn($query) => $query->where('type', PostReaction::LIKE),

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../api";
 import BlogCard from "./BlogCard";
+import { BlogListSkeleton } from "./Skeleton";
 import { useMyReactions } from "../utils/useMyReactions";
 import { useBlogBase } from "../utils/blogPath";
 
@@ -11,27 +12,49 @@ function BlogList() {
   const blogBase = useBlogBase();
 
   const category = searchParams.get("category") ?? "";
+  const tag = searchParams.get("tag") ?? "";
   const search = searchParams.get("search") ?? "";
   const sort = searchParams.get("sort") ?? "latest";
   const page = Number(searchParams.get("page")) || 1;
 
   const [searchText, setSearchText] = useState(search);
   const [categories, setCategories] = useState([]);
+  const [tags, setTags] = useState([]);
   const [popularArticles, setPopularArticles] = useState([]);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => { setSearchText(search); }, [search]);
+  // Sinkronkan kotak pencarian saat parameter URL berubah (mis. tombol kembali),
+  // mengikuti pola "adjust state saat render" dari React.
+  const [prevSearch, setPrevSearch] = useState(search);
+  if (search !== prevSearch) {
+    setPrevSearch(search);
+    setSearchText(search);
+  }
 
   useEffect(() => {
     async function fetchCategories() {
       try {
         const response = await api.get("/public/categories");
         setCategories(response.data);
-      } catch {}
+      } catch {
+        setCategories([]);
+      }
     }
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    async function fetchTags() {
+      try {
+        const response = await api.get("/public/tags");
+        setTags(response.data);
+      } catch {
+        setTags([]);
+      }
+    }
+    fetchTags();
   }, []);
 
   useEffect(() => {
@@ -40,7 +63,9 @@ function BlogList() {
       try {
         const response = await api.get("/public/articles/popular");
         if (!ignore) setPopularArticles(response.data?.data ?? response.data ?? []);
-      } catch {}
+      } catch {
+        if (!ignore) setPopularArticles([]);
+      }
     }
     fetchPopular();
     return () => { ignore = true; };
@@ -52,7 +77,7 @@ function BlogList() {
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get("/public/articles", { params: { category, search, sort, page } });
+        const response = await api.get("/public/articles", { params: { category, tag, search, sort, page } });
         if (!ignore) setResult(response.data);
       } catch (err) {
         if (!ignore) setError(err.response?.data?.message || "Gagal memuat artikel");
@@ -62,7 +87,7 @@ function BlogList() {
     }
     fetchArticles();
     return () => { ignore = true; };
-  }, [category, search, sort, page]);
+  }, [category, tag, search, sort, page]);
 
   function updateParams(changes) {
     const next = new URLSearchParams(searchParams);
@@ -79,6 +104,7 @@ function BlogList() {
   }
 
   function handleCategory(slug) { updateParams({ category: slug, page: null }); }
+  function handleTag(slug) { updateParams({ tag: slug, page: null }); }
   function handleSort(nextSort) { updateParams({ sort: nextSort === "latest" ? null : nextSort, page: null }); }
   function goToPage(newPage) {
     updateParams({ page: newPage > 1 ? String(newPage) : null });
@@ -120,7 +146,8 @@ function BlogList() {
       )}
 
       <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2 mb-4">
-        <input type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Cari judul, isi, penulis, atau kategori..." className="flex-1 px-3 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+        <label htmlFor="blog-search" className="sr-only">Cari artikel</label>
+        <input id="blog-search" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Cari judul, isi, penulis, kategori, atau tag..." className="flex-1 px-3 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
         <select value={sort} onChange={(e) => handleSort(e.target.value)} className="px-3 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
           <option value="latest">Terbaru</option>
           <option value="popular">Populer</option>
@@ -138,8 +165,19 @@ function BlogList() {
         ))}
       </div>
 
+      {tags.length > 0 && (
+        <div className="mb-6 flex flex-wrap gap-2" aria-label="Filter berdasarkan tag">
+          <button onClick={() => handleTag("")} aria-pressed={tag === ""} className={`${chipBase} ${tag === "" ? chipActive : chipIdle}`}>Semua tag</button>
+          {tags.map((item) => (
+            <button key={item.id} onClick={() => handleTag(item.slug)} aria-pressed={tag === item.slug} className={`${chipBase} ${tag === item.slug ? chipActive : chipIdle}`}>
+              #{item.name} ({item.posts_count})
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading ? (
-        <p className="py-16 text-center text-gray-500">Memuat artikel...</p>
+        <BlogListSkeleton />
       ) : error ? (
         <p className="py-16 text-center text-red-600 dark:text-red-400">{error}</p>
       ) : articles.length === 0 ? (
